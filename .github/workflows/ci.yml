@@ -1,0 +1,23 @@
+name: ForenSight checks
+on: [push, pull_request]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:8
+        ports:
+          - 37100:27017
+    env:
+      FORENSIGHT_TEST_MONGO_PORT: "37100"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm ci --prefix backend
+      - run: find backend -name node_modules -prune -o -name uploads -prune -o -name '*.js' -exec node --check {} \;
+      - run: npm run lint
+      - run: npm run build
+      - run: npm --prefix backend test
