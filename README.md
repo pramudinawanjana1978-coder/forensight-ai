@@ -2,6 +2,21 @@
 
 ForenSight AI is an undergraduate digital forensics application for case and evidence management, SHA-256 integrity checks, custody tracking, local log analysis, and PDF reporting. The React/Vite frontend uses Tailwind, Lucide, and Recharts. The Express API uses MongoDB, Mongoose, and a private evidence directory.
 
+## Railway demo
+
+Use synthetic data only. Both services consume trial credit. Monitor usage and stop the demo when finished.
+
+1. In the existing Railway project and environment choose **New → Database → MongoDB**. Name the service `MongoDB`, keep its database volume, and wait for it to start. Use the private connection. Remove any public TCP proxy if unused. Do not import local data.
+2. In **forensight-ai → Settings**, select GitHub branch `main`, repository root `/` and the root `Dockerfile`. Clear custom build and start commands and any stale Dockerfile path override. Keep one replica. Under Networking generate a public domain with automatic port detection. Set the deployment health check path to `/healthz` (200 when MongoDB is connected).
+3. In **forensight-ai → Variables** add `MONGO_URI=${{MongoDB.MONGO_URL}}`. Use Railway's reference picker and verify the referenced URL uses the private host. Railway supplies `PORT` and `RAILWAY_PUBLIC_DOMAIN`. The app derives the allowed HTTPS origin automatically. Leave `FRONTEND_ORIGIN` unset or set it to `https://${{RAILWAY_PUBLIC_DOMAIN}}` without a trailing slash. Clear local overrides including `VITE_API_ORIGIN` and `FORENSIGHT_BIND_HOST`. The image sets `NODE_ENV=production`, `SERVE_FRONTEND=true` and `EVIDENCE_DIRECTORY=/var/lib/forensight/evidence`. No session secret variable is needed.
+4. For the first deployment only, add private app variables `FORENSIGHT_BOOTSTRAP_EMAIL` and `FORENSIGHT_BOOTSTRAP_PASSWORD` using a valid email and unique random password (12–128 characters). Save the credentials in a password manager. Set **Settings → Deploy → Pre-deploy Command** to `node bootstrap-admin.js`. Apply changes and deploy the updated commit. The command uses the private database and refuses to create a second administrator.
+5. As soon as the log says **Initial administrator created**, clear the pre-deploy command and remove both bootstrap variables together, then apply and redeploy. Do this even if a later startup step failed. Never put credentials in commands, Git, or frontend variables.
+6. Check `/healthz` for `{"ready":true}` and sign in at the same HTTPS domain. Upload a synthetic TXT log, verify it, run analysis, review custody and download a PDF. Production API writes require the exact matching Origin header.
+
+**Uploads are temporary.** Restarts and redeployments may erase originals. MongoDB records, hashes and saved reports can remain, but verification and new analysis need the original bytes. Use a fresh demo case if a lost file is flagged as a duplicate. The persistent storage guidance below applies when retention is required.
+
+If Dockerfile validation fails, check the deployed commit and root directory, then inspect Build logs for the first validator error and instruction or line number. Redact credentials before sharing logs.
+
 ## Run locally with synthetic data
 
 1. Install Node.js 24 and MongoDB. Start a **separate** loopback MongoDB process on an unused port with an empty data directory. Do not reuse the existing MongoDB service.

@@ -35,7 +35,13 @@ const path = require("path");
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-const origin = process.env.FRONTEND_ORIGIN || "http://localhost:5173";
+const production = process.env.NODE_ENV === "production";
+const origin = process.env.FRONTEND_ORIGIN || (process.env.RAILWAY_PUBLIC_DOMAIN
+  ? "https://" + process.env.RAILWAY_PUBLIC_DOMAIN : "http://localhost:5173");
+if (production && !origin.startsWith("https://")) {
+  throw new Error("Configure an HTTPS FRONTEND_ORIGIN or generate a Railway public domain");
+}
+if (production && process.env.RAILWAY_SERVICE_ID) app.set("trust proxy", 1);
 const parsedOrigin = new URL(origin);
 if (!["http:", "https:"].includes(parsedOrigin.protocol) || parsedOrigin.origin !== origin) {
   throw new Error("FRONTEND_ORIGIN must be a plain HTTP(S) origin");
@@ -80,10 +86,7 @@ app.get("/healthz", (req, res) => {
   const ready = mongoose.connection.readyState === 1;
   res.status(ready ? 200 : 503).json({ ready });
 });
-if (process.env.SERVE_FRONTEND === "true") {
-  app.use(express.static(path.join(__dirname, "..", "dist")));
-}
-app.get("/", (req, res) => {
+if (process.env.SERVE_FRONTEND !== "true") app.get("/", (req, res) => {
   res.json({
     message: "ForenSight AI Backend is running",
     status: "success",
@@ -942,6 +945,16 @@ app.get("/api/cases/:id/reports/:reportId", requireCase, async (req, res) => {
   res.set("Cache-Control", "no-store").attachment(`ForenSight-${report.id}.pdf`).send(report.pdf);
 });
 
+app.use("/api", (req, res) => res.status(404).json({ message: "Unknown API endpoint" }));
+if (process.env.SERVE_FRONTEND === "true") {
+  const dist = path.join(__dirname, "..", "dist");
+  app.use(express.static(dist));
+  app.get("/{*path}", (req, res, next) => {
+    if (path.extname(req.path) || !req.accepts("html")) return next();
+    res.sendFile(path.join(dist, "index.html"));
+  });
+}
+
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
   res.status([400, 413].includes(error.status) ? error.status : 500)
@@ -958,7 +971,7 @@ async function startServer() {
 
     const host = process.env.FORENSIGHT_BIND_HOST || "0.0.0.0";
     app.listen(PORT, host, () => {
-      console.log(`Server running at http://localhost:${PORT}`);
+      console.log(`Server listening on ${host}:${PORT}`);
     });
   } catch (error) {
     console.error("MongoDB connection failed:", error.code || error.name);

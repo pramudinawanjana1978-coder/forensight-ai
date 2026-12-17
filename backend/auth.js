@@ -40,7 +40,9 @@ function configureAuth(app, origin) {
   const attempts = new Map();
 
   app.use("/api", (req, res, next) => {
-    if (!["GET", "HEAD", "OPTIONS"].includes(req.method) && req.get("origin") && req.get("origin") !== origin) {
+    const source = req.get("origin");
+    if (!["GET", "HEAD", "OPTIONS"].includes(req.method) &&
+        (cookie.secure || source) && source !== origin) {
       return res.status(403).json({ message: "Origin is not allowed" });
     }
     next();
