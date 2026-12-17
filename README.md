@@ -17,6 +17,15 @@ Use synthetic data only. Both services consume trial credit. Monitor usage and s
 
 If Dockerfile validation fails, check the deployed commit and root directory, then inspect Build logs for the first validator error and instruction or line number. Redact credentials before sharing logs.
 
+### Troubleshooting administrator creation
+
+Read the bracketed failure stage in the pre-deploy log. Never share the resolved URI or passwords.
+
+- **Connection** — check the private MongoDB reference in the same environment, database readiness, credentials and authentication database. Bootstrap and server use the same URI. Without a database path the driver uses `test` for data and defaults authentication to `admin`. Keep the existing URI unchanged if it selects the intended database. Adding a path can change both data selection and authentication unless `authSource` is explicit.
+- **User index initialization / administrator lookup / creation** — check database permissions, existing duplicate emails and index conflicts. Use a unique valid email (maximum 254 characters) and a 12–128 character password. Existing accounts are never promoted or replaced.
+- **Lock acquisition / release** — check for overlapping deployments or an interrupted run. Wait for an active owner to finish. The lock has no automatic expiry. If it persists, inspect the database and deployment history before recovery. Do not delete or bypass the lock.
+- **Administrator already exists** — verify the intended database and account. Remove the one-time command and bootstrap variables once creation is confirmed. A cleanup failure can occur after the account was saved.
+
 ## Run locally with synthetic data
 
 1. Install Node.js 24 and MongoDB. Start a **separate** loopback MongoDB process on an unused port with an empty data directory. Do not reuse the existing MongoDB service.
